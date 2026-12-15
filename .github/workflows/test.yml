@@ -1,0 +1,14 @@
+name: Check the cask
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: macos-latest
+    steps:
+      - uses: Homebrew/actions/setup-homebrew@main
+      - run: brew style multilo-hq/tap/multilo
+      - run: brew audit --cask --strict --online multilo-hq/tap/multilo
