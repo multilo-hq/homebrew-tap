@@ -4,10 +4,12 @@ on:
     - cron: "15 */6 * * *"
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 jobs:
   bump:
     runs-on: macos-latest
+    # The deploy key lives in this environment, which only main can use.
+    environment: release
     steps:
       - id: setup
         uses: Homebrew/actions/setup-homebrew@main
@@ -26,4 +28,13 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add Casks/multilo.rb
           git commit -m "multilo ${{ steps.bump.outputs.version }}"
-          git push
+          # main only takes pull requests; this deploy key is the one exception.
+          key="$RUNNER_TEMP/tap_key"; hosts="$RUNNER_TEMP/known_hosts"
+          trap 'rm -f "$key" "$hosts"' EXIT
+          umask 077
+          printf '%s\n' "$TAP_DEPLOY_KEY" > "$key"
+          echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > "$hosts"
+          GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o UserKnownHostsFile=$hosts -o StrictHostKeyChecking=yes" \
+            git push git@github.com:multilo-hq/homebrew-tap.git HEAD:main
+        env:
+          TAP_DEPLOY_KEY: ${{ secrets.TAP_DEPLOY_KEY }}
